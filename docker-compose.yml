@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: evolution-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: evolution123
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  evolution-api:
+    image: evoapicloud/evolution-go:latest
+    container_name: evolution-api
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    ports:
+      - "8080:8080"
+    environment:
+      SERVER_PORT: 8080
+      CLIENT_NAME: POC-Enterprise
+      GLOBAL_API_KEY: ${EVOLUTION_API_KEY}
+      POSTGRES_AUTH_DB: postgresql://evolution:evolution123@postgres:5432/evogo_auth?sslmode=disable
+      POSTGRES_USERS_DB: postgresql://evolution:evolution123@postgres:5432/evogo_users?sslmode=disable
+      WEBHOOK_GLOBAL_ENABLED: "true"
+      WEBHOOK_GLOBAL_URL: http://host.docker.internal:${WEBHOOK_PORT:-8000}/webhook/evolution
+      WEBHOOK_GLOBAL_WEBHOOK_BY_EVENTS: "false"
+      LOGTYPE: console
+      WADEBUG: INFO
+      CONNECT_ON_STARTUP: "true"
+      WEBHOOKFILES: "false"
+      DATABASE_SAVE_MESSAGES: "false"
+
+  poc-app:
+    build: .
+    container_name: poc-enterprise
+    restart: unless-stopped
+    ports:
+      - "${WEBHOOK_PORT:-8000}:8000"
+      - "8001:8001"
+      - "8002:8002"
+      - "8003:8003"
+      - "8004:8004"
+    environment:
+      EVOLUTION_API_URL: http://evolution-api:8080
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY}
+      EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-POC-01}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      WEBHOOK_PORT: 8000
+      A2A_ORCHESTRATOR_URL: http://localhost:8001
+      A2A_SALES_URL: http://localhost:8002
+      A2A_SUPPORT_URL: http://localhost:8003
+      A2A_FINANCIAL_URL: http://localhost:8004
+    depends_on:
+      - evolution-api
+
+volumes:
+  postgres_data:
